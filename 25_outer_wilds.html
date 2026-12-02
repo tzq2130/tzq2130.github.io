@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星际魔塔 25层 · Outer Wilds 卡通探险版</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+
+    :root {
+      --bg-space: #0b1020;
+      --panel-bg: rgba(20, 27, 48, 0.92);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 20% 20%, #1a2342 0%, #0b1020 65%, #060913 100%);
+      color: #f8fafc;
+      font-family: 'Noto Sans SC', 'Fredoka', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #starfield {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .game-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cartoon-card {
+      background: var(--panel-bg);
+      border: 2.5px solid #475580;
+      border-radius: 18px;
+      box-shadow: 0 8px 0 #070b16, 0 12px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .cartoon-btn {
+      border: 2px solid #1e293b;
+      border-radius: 12px;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .cartoon-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .cartoon-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .board-frame {
+      position: relative;
+      padding: 8px;
+      background: linear-gradient(145deg, #3f2b22, #281b15);
+      border: 3px solid #6b4c3b;
+      border-radius: 20px;
+      box-shadow: 0 10px 0 #140d0a, 0 18px 36px rgba(0, 0, 0, 0.6);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #gameCanvas {
+      display: block;
+      border-radius: 12px;
+      background: #141a2b;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .stat-pill {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1.5px solid #334155;
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .dpad-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #334155, #1e293b);
+      border: 2px solid #64748b;
+      color: #fef3c7;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #0f172a;
+      cursor: pointer;
+    }
+    .dpad-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 10, 22, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%) translateY(-120%);
+      z-index: 60;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 2.5px solid #f59e0b;
+      color: #fef3c7;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast-banner.show {
+      transform: translateX(-50%) translateY(16px);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+  <div id="toast" class="toast-banner"></div>
+
+  <div class="game-shell">
+    <!-- Top Header -->
+    <header class="cartoon-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-2xl shadow-inner">
+          🪐
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black tracking-wide text-amber-300 leading-tight">
+            星际魔塔 · 25层宇宙探险
+          </h1>
+          <p class="text-xs text-slate-300 flex items-center gap-2">
+            <span id="biomeBadge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold">
+              1F · 木炉星营地
+            </span>
+            <span id="turnCounter" class="text-slate-400">步数: 0</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnHelp" class="cartoon-btn bg-slate-700 hover:bg-slate-600 text-slate-100 px-3 py-1.5 text-xs sm:text-sm">
+          📖 玩法与机关
+        </button>
+        <button id="btnAudio" class="cartoon-btn bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1.5 text-xs sm:text-sm">
+          🔊 音效开
+        </button>
+        <button id="btnRestart" class="cartoon-btn bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 text-xs sm:text-sm">
+          🔄 重开
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <!-- Left HUD -->
+      <section class="lg:col-span-3 cartoon-card p-3.5 flex flex-col gap-2.5">
+        <div class="flex items-center gap-3 pb-2 border-b border-slate-700/80">
+          <canvas id="avatarCanvas" width="56" height="56" class="rounded-xl bg-slate-900/90 border-2 border-amber-400/70 shrink-0"></canvas>
+          <div class="min-w-0">
+            <div class="text-sm font-black text-amber-200 truncate">四眼探险家 · 哈奇</div>
+            <div id="weaponLabel" class="text-xs text-cyan-300 truncate">🗡️ 烤棉花糖树枝</div>
+            <div id="shieldLabel" class="text-xs text-violet-300 truncate">🛡️ 木炉星探险服</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+          <div class="stat-pill">
+            <span class="text-xs text-rose-300 font-bold">❤️ 生命 HP</span>
+            <span id="statHp" class="text-base font-black text-white">800</span>
+          </div>
+          <div class="stat-pill">
+            <span class="text-xs text-orange-300 font-bold">⚔️ 攻击 ATK</span>
+            <span id="statAtk" class="text-base font-black text-white">12</span>
+          </div>
+          <div class="stat-pill">
+            <span class="text-xs text-sky-300 font-bold">🛡️ 防御 DEF</span>
+            <span id="statDef" class="text-base font-black text-white">8</span>
+          </div>
+          <div class="stat-pill">
+            <span class="text-xs text-yellow-300 font-bold">🪙 星币 GOLD</span>
+            <span id="statGold" class="text-base font-black text-yellow-300">10</span>
+          </div>
+        </div>
+
+        <!-- Keys -->
+        <div class="grid grid-cols-3 gap-1.5 pt-1">
+          <div class="stat-pill justify-center flex-col py-1.5 px-1 border-amber-500/40">
+            <span class="text-[11px] whitespace-nowrap text-amber-300 font-bold">🔑 黄钥匙</span>
+            <span id="keyYellow" class="text-base font-black text-amber-200">1</span>
+          </div>
+          <div class="stat-pill justify-center flex-col py-1.5 px-1 border-cyan-500/40">
+            <span class="text-[11px] whitespace-nowrap text-cyan-300 font-bold">🗝️ 蓝钥匙</span>
+            <span id="keyBlue" class="text-base font-black text-cyan-200">1</span>
+          </div>
+          <div class="stat-pill justify-center flex-col py-1.5 px-1 border-rose-500/40">
+            <span class="text-[11px] whitespace-nowrap text-rose-300 font-bold">🔐 红钥匙</span>
+            <span id="keyRed" class="text-base font-black text-rose-200">0</span>
+          </div>
+        </div>
+
+        <!-- Special Tools / Quest Relics -->
+        <div class="stat-pill py-1.5 text-xs border-cyan-500/30">
+          <span class="text-cyan-300 font-bold">⛏️ 破障装备</span>
+          <span id="pickaxeBadge" class="text-slate-400 font-bold">未解锁 (8F支线)</span>
+        </div>
+
+        <!-- Quick Tools -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btnBook" class="cartoon-btn bg-amber-600 hover:bg-amber-500 text-slate-950 py-2 text-xs sm:text-sm">
+            🔭 怪物图鉴 (M)
+          </button>
+          <button id="btnJump" class="cartoon-btn bg-cyan-600 hover:bg-cyan-500 text-slate-950 py-2 text-xs sm:text-sm">
+            🚀 楼层跃迁 (J)
+          </button>
+          <button id="btnUndo" class="cartoon-btn bg-slate-600 hover:bg-slate-500 text-white py-2 text-xs sm:text-sm">
+            ↩️ 悔棋 (Z)
+          </button>
+          <button id="btnShopShortcut" class="cartoon-btn bg-violet-600 hover:bg-violet-500 text-white py-2 text-xs sm:text-sm">
+            🔥 篝火补给
+          </button>
+        </div>
+      </section>
+
+      <!-- Center Game Board -->
+      <section class="lg:col-span-6 flex flex-col items-center gap-3">
+        <div class="board-frame w-full max-w-[540px]" id="boardContainer">
+          <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <!-- Mobile / Touch D-Pad -->
+        <div class="w-full max-w-[540px] flex items-center justify-between gap-3 px-2 lg:hidden">
+          <div class="text-xs text-slate-300 space-y-1 flex-1">
+            <div class="font-bold text-amber-300">操作与机关：</div>
+            <div>• 撞击<span class="text-cyan-300">冰墙</span>需先做8F支线拿寒冰镐</div>
+            <div>• 留意墙面<span class="text-violet-300">量子暗墙</span>可穿行密室</div>
+            <div>• 5/10/15/20/25F 击败Boss解锁封印门</div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 shrink-0">
+            <div></div>
+            <button class="dpad-btn" data-dir="up" aria-label="上">▲</button>
+            <div></div>
+            <button class="dpad-btn" data-dir="left" aria-label="左">◀</button>
+            <button class="dpad-btn" data-dir="down" aria-label="下">▼</button>
+            <button class="dpad-btn" data-dir="right" aria-label="右">▶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel -->
+      <section class="lg:col-span-3 cartoon-card p-3.5 flex flex-col gap-3">
+        <div>
+          <h2 class="text-sm font-black text-cyan-300 flex items-center gap-1.5 mb-1.5">
+            <span>📡</span> 飞船日志 · 支线与动态
+          </h2>
+          <div id="logBox" class="h-44 lg:h-60 overflow-y-auto space-y-1.5 pr-1 text-xs leading-relaxed"></div>
+        </div>
+
+        <div class="border-t border-slate-700/80 pt-2.5">
+          <h3 class="text-xs font-black text-amber-300 mb-1.5">🌌 当前楼层怪物战损</h3>
+          <div id="miniBestiary" class="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Monster Book Modal -->
+  <div id="modalBook" class="modal-backdrop">
+    <div class="cartoon-card w-full max-w-xl p-4 max-h-[85vh] flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+        <h2 class="text-lg font-black text-amber-300">🔭 怪物图鉴 · 战损预测</h2>
+        <button class="cartoon-btn bg-slate-700 text-white px-3 py-1 text-xs" data-close="modalBook">关闭</button>
+      </div>
+      <div id="bookList" class="overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Floor Jump Modal -->
+  <div id="modalJump" class="modal-backdrop">
+    <div class="cartoon-card w-full max-w-md p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+        <h2 class="text-lg font-black text-cyan-300">🚀 空间跃迁器 · 选择楼层</h2>
+        <button class="cartoon-btn bg-slate-700 text-white px-3 py-1 text-xs" data-close="modalJump">关闭</button>
+      </div>
+      <p class="text-xs text-slate-300">已抵达的楼层可直接跃迁往返，方便回头补拿宝石、做支线或逛商店。</p>
+      <div id="jumpGrid" class="grid grid-cols-5 gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Shop Modal -->
+  <div id="modalShop" class="modal-backdrop">
+    <div class="cartoon-card w-full max-w-md p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+        <h2 id="shopTitle" class="text-lg font-black text-amber-300">🔥 篝火补给站</h2>
+        <button class="cartoon-btn bg-slate-700 text-white px-3 py-1 text-xs" data-close="modalShop">离开</button>
+      </div>
+      <p id="shopDesc" class="text-xs text-slate-300 leading-relaxed">
+        “烤块棉花糖吗？用星币强化属性吧，每次购买后价格都会上涨哦。”
+      </p>
+      <div class="text-sm font-bold text-yellow-300">当前星币: <span id="shopGold">0</span> 🪙</div>
+      <div id="shopOptions" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="modalHelp" class="modal-backdrop">
+    <div class="cartoon-card w-full max-w-lg p-5 flex flex-col gap-3 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+        <h2 class="text-lg font-black text-amber-300">📖 星际魔塔 · 机关与攻略指南</h2>
+        <button class="cartoon-btn bg-slate-700 text-white px-3 py-1 text-xs" data-close="modalHelp">明白了</button>
+      </div>
+      <div class="text-xs sm:text-sm text-slate-200 space-y-2.5 leading-relaxed">
+        <p><strong class="text-amber-300">1. 经典魔塔数值策略：</strong>我方先手，每次造成 <code>(攻击 - 敌防)</code> 伤害。尽量先拿宝石和神兵实现“无伤碾压”，避免硬拼高战损怪物！</p>
+        <p><strong class="text-cyan-300">2. 特殊机关：</strong>
+          <br>• <span class="text-cyan-300 font-bold">幽灵冰墙 (❄️)</span>：阻挡宝库捷径，需先在 <strong>8F 挪麦学者</strong> 处接任务，去 <strong>9F 隐形墙密室</strong> 拿量子碎片解锁「寒冰镐」后即可击碎！
+          <br>• <span class="text-violet-300 font-bold">量子暗墙 (隐形墙)</span>：外观与普通墙体相近但有微弱紫色量子微光，直接撞击即可穿行进入隐藏宝库！
+          <br>• <span class="text-amber-300 font-bold">星域封印门 (🔒)</span>：5F、10F、15F、20F、25F 均设有强力 Boss，击败该层 Boss 后封印门会自动开启！
+        </p>
+        <p><strong class="text-emerald-300">3. 跨层支线任务：</strong>
+          <br>• <strong>3F 瑞贝克</strong> → 寻回 6F「班卓琴」→ 奖励红钥匙、攻击+6、生命+300。
+          <br>• <strong>8F 挪麦学者</strong> → 寻回 9F「量子碎片」→ 解锁「寒冰镐」、防御+5。
+          <br>• <strong>19F 费尔德斯巴</strong> → 寻回 18F 冰墙后「星核遗物」→ 攻防+10、生命+800。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="modalWin" class="modal-backdrop">
+    <div class="cartoon-card w-full max-w-md p-5 text-center flex flex-col items-center gap-3 border-amber-400">
+      <div class="text-5xl">🌌🏆🪐</div>
+      <h2 class="text-2xl font-black text-amber-300">恭喜通关 · 宇宙之眼已点亮！</h2>
+      <p class="text-sm text-slate-200 leading-relaxed">
+        你成功穿越了 25 层星际魔塔，击败了五大星域领主与宇宙之眼守护者，在新的时间循环中点燃了永恒篝火！
+      </p>
+      <div id="winStats" class="w-full bg-slate-900/80 rounded-xl p-3 text-xs text-slate-300 space-y-1 border border-slate-700"></div>
+      <button id="btnWinRestart" class="cartoon-btn bg-amber-500 hover:bg-amber-400 text-slate-950 px-6 py-2.5 text-sm w-full">
+        🚀 开启新一轮时间循环
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 1. WEB AUDIO SYNTHESIZER
+      // =========================================================
+      let audioCtx = null;
+      let audioEnabled = true;
+
+      function ensureAudio() {
+        if (!audioEnabled) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, type = 'sine', duration = 0.08, vol = 0.08, slideTo = null) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      const SFX = {
+        step: () => playTone(210, 'triangle', 0.045, 0.04, 160),
+        item: () => { playTone(523, 'sine', 0.08, 0.08, 784); setTimeout(() => playTone(784, 'sine', 0.12, 0.07, 1046), 55); },
+        key: () => { playTone(660, 'triangle', 0.07, 0.08, 880); setTimeout(() => playTone(990, 'triangle', 0.12, 0.07), 60); },
+        door: () => playTone(180, 'square', 0.12, 0.05, 320),
+        ice: () => { playTone(880, 'triangle', 0.06, 0.08, 440); setTimeout(() => playTone(1200, 'sine', 0.08, 0.06, 600), 40); },
+        secret: () => { playTone(392, 'sine', 0.1, 0.08, 587); setTimeout(() => playTone(784, 'sine', 0.14, 0.08), 80); },
+        hit: () => playTone(160, 'sawtooth', 0.09, 0.08, 75),
+        stairs: () => { playTone(330, 'sine', 0.08, 0.07); setTimeout(() => playTone(440, 'sine', 0.08, 0.07), 65); setTimeout(() => playTone(660, 'sine', 0.14, 0.08), 130); },
+        warn: () => playTone(140, 'sawtooth', 0.14, 0.07, 110),
+        win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.22, 0.1), i * 110)); }
+      };
+
+      // =========================================================
+      // 2. BIOMES, TILES, MONSTERS, BOSSES
+      // =========================================================
+      const GRID_SIZE = 11;
+
+      const BIOMES = [
+        { min: 1, max: 5, name: '木炉星营地', floorA: '#2a3329', floorB: '#242c23', wallTop: '#5c4033', wallFace: '#3e2920', accent: '#f59e0b' },
+        { min: 6, max: 10, name: '碎空星遗迹', floorA: '#222a40', floorB: '#1c2336', wallTop: '#47557a', wallFace: '#2e3854', accent: '#a78bfa' },
+        { min: 11, max: 15, name: '沙漏双星沙海', floorA: '#3d2c22', floorB: '#33241c', wallTop: '#925735', wallFace: '#633922', accent: '#fbbf24' },
+        { min: 16, max: 20, name: '深巨星风暴涡', floorA: '#133138', floorB: '#0f272d', wallTop: '#1f5a63', wallFace: '#143d44', accent: '#22d3ee' },
+        { min: 21, max: 25, name: '黑棘星核心', floorA: '#1f1c2e', floorB: '#181524', wallTop: '#3f2e56', wallFace: '#261a36', accent: '#34d399' },
+      ];
+
+      function getBiome(floor) {
+        return BIOMES.find(b => floor >= b.min && floor <= b.max) || BIOMES[0];
+      }
+
+            const T = {
+        FLOOR: 0, WALL: 1, UP: 2, DOWN: 3,
+        DOOR_Y: 4, DOOR_B: 5, DOOR_R: 6,
+        GATE: 23, ICE: 24, HIDDEN: 25, QUEST_ITEM: 26,
+        KEY_Y: 7, KEY_B: 8, KEY_R: 9,
+        POT_R: 10, POT_B: 11, POT_S: 12,
+        GEM_ATK: 13, GEM_DEF: 14, SHOP: 15, NPC: 16,
+        SWORD_1: 17, SHIELD_1: 18, SWORD_2: 19, SHIELD_2: 20, SWORD_3: 21, SHIELD_3: 22,
+        M_SLIME: 30, M_BAT: 31, M_BEETLE: 32, M_VINE: 33,
+        M_MASK: 34, M_CRYS: 35, M_WISP: 36, M_QSTALK: 37,
+        M_GOLEM: 38, M_SCORP: 39, M_SUN: 40, M_EMBER: 41,
+        M_JELLY: 42, M_ANGLER: 43, M_QUEEN: 44, M_TORNADO: 45,
+        M_KNIGHT: 46, M_STALKER: 47, M_MAGE: 48, M_VOID: 49,
+        B_SLIME: 50, B_WARDEN: 51, B_SAND: 52, B_LEVI: 53, B_EYE: 54,
+      };
+
+      const MONSTERS = {
+        [T.M_SLIME]:   { id: T.M_SLIME,   name: '太空史莱姆',       hp: 55,   atk: 20,  def: 2,   gold: 5,   color: '#4ade80', shape: 'blob',   isBoss: false },
+        [T.M_BAT]:     { id: T.M_BAT,     name: '量子小蝙蝠',       hp: 75,   atk: 28,  def: 5,   gold: 8,   color: '#a78bfa', shape: 'wing',   isBoss: false },
+        [T.M_BEETLE]:  { id: T.M_BEETLE,  name: '木炉星甲虫',       hp: 110,  atk: 36,  def: 9,   gold: 11,  color: '#f59e0b', shape: 'horned', isBoss: false },
+        [T.M_VINE]:    { id: T.M_VINE,    name: '棘刺藤蔓',         hp: 150,  atk: 46,  def: 14,  gold: 15,  color: '#34d399', shape: 'horned', isBoss: false },
+        [T.M_MASK]:    { id: T.M_MASK,    name: '挪麦石像',         hp: 210,  atk: 64,  def: 22,  gold: 20,  color: '#38bdf8', shape: 'mask',   isBoss: false },
+        [T.M_CRYS]:    { id: T.M_CRYS,    name: '碎空星晶灵',       hp: 270,  atk: 76,  def: 28,  gold: 26,  color: '#c084fc', shape: 'blob',   isBoss: false },
+        [T.M_WISP]:    { id: T.M_WISP,    name: '幽灵物质灵',       hp: 340,  atk: 90,  def: 35,  gold: 32,  color: '#2dd4bf', shape: 'wing',   isBoss: false },
+        [T.M_QSTALK]:  { id: T.M_QSTALK,  name: '量子潜行者',       hp: 420,  atk: 106, def: 42,  gold: 40,  color: '#818cf8', shape: 'horned', isBoss: false },
+        [T.M_GOLEM]:   { id: T.M_GOLEM,   name: '沙漏傀儡',         hp: 520,  atk: 136, def: 60,  gold: 48,  color: '#fb923c', shape: 'mask',   isBoss: false },
+        [T.M_SCORP]:   { id: T.M_SCORP,   name: '双星沙蝎',         hp: 640,  atk: 154, def: 70,  gold: 58,  color: '#facc15', shape: 'horned', isBoss: false },
+        [T.M_SUN]:     { id: T.M_SUN,     name: '太阳站卫兵',       hp: 780,  atk: 174, def: 82,  gold: 70,  color: '#f97316', shape: 'mask',   isBoss: false },
+        [T.M_EMBER]:   { id: T.M_EMBER,   name: '余烬巨像',         hp: 950,  atk: 196, def: 95,  gold: 84,  color: '#ef4444', shape: 'mask',   isBoss: false },
+        [T.M_JELLY]:   { id: T.M_JELLY,   name: '深海电鳗怪',       hp: 1120, atk: 240, def: 122, gold: 98,  color: '#22d3ee', shape: 'blob',   isBoss: false },
+        [T.M_ANGLER]:  { id: T.M_ANGLER,  name: '黑棘鮟鱇幼体',     hp: 1320, atk: 265, def: 136, gold: 115, color: '#f472b6', shape: 'horned', isBoss: false },
+        [T.M_QUEEN]:   { id: T.M_QUEEN,   name: '风暴水母皇',       hp: 1550, atk: 292, def: 150, gold: 135, color: '#38bdf8', shape: 'wing',   isBoss: false },
+        [T.M_TORNADO]: { id: T.M_TORNADO, name: '深渊龙卷灵',       hp: 1820, atk: 320, def: 166, gold: 155, color: '#06b6d4', shape: 'wing',   isBoss: false },
+        [T.M_KNIGHT]:  { id: T.M_KNIGHT,  name: '量子骑士',         hp: 2100, atk: 380, def: 198, gold: 175, color: '#6366f1', shape: 'mask',   isBoss: false },
+        [T.M_STALKER]: { id: T.M_STALKER, name: '黑棘守卫',         hp: 2450, atk: 415, def: 215, gold: 200, color: '#fb7185', shape: 'horned', isBoss: false },
+        [T.M_MAGE]:    { id: T.M_MAGE,    name: '星核大法师',       hp: 2850, atk: 455, def: 235, gold: 230, color: '#c084fc', shape: 'wing',   isBoss: false },
+        [T.M_VOID]:    { id: T.M_VOID,    name: '宇宙虚空行者',     hp: 3300, atk: 495, def: 255, gold: 265, color: '#10b981', shape: 'horned', isBoss: false },
+        [T.B_SLIME]:   { id: T.B_SLIME,   name: '👑 木炉星史莱姆王',   hp: 320,  atk: 56,  def: 18,  gold: 45,  color: '#84cc16', shape: 'blob',   isBoss: true },
+        [T.B_WARDEN]:  { id: T.B_WARDEN,  name: '👑 碎空星量子守卫长', hp: 780,  atk: 122, def: 52,  gold: 95,  color: '#c084fc', shape: 'mask',   isBoss: true },
+        [T.B_SAND]:    { id: T.B_SAND,    name: '👑 沙漏双星沙暴领主', hp: 1650, atk: 220, def: 112, gold: 180, color: '#f59e0b', shape: 'mask',   isBoss: true },
+        [T.B_LEVI]:    { id: T.B_LEVI,    name: '👑 深巨星风暴海怪',   hp: 3100, atk: 355, def: 188, gold: 320, color: '#06b6d4', shape: 'horned', isBoss: true },
+        [T.B_EYE]:     { id: T.B_EYE,     name: '👑 宇宙之眼守护者',   hp: 4200, atk: 510, def: 285, gold: 999, color: '#f43f5e', shape: 'eye',    isBoss: true },
+      };
+
+      const CHAR_MAP = {
+        '#': T.WALL, '.': T.FLOOR, 'U': T.UP, 'D': T.DOWN,
+        'Y': T.DOOR_Y, 'B': T.DOOR_B, 'R': T.DOOR_R,
+        'G': T.GATE, 'I': T.ICE, 'H': T.HIDDEN, 'Q': T.QUEST_ITEM,
+        'y': T.KEY_Y, 'b': T.KEY_B, 'r': T.KEY_R,
+        'p': T.POT_R, 'P': T.POT_B, 'S': T.POT_S,
+        'a': T.GEM_ATK, 'd': T.GEM_DEF, '$': T.SHOP, 'N': T.NPC,
+        '1': T.SWORD_1, '2': T.SHIELD_1, '3': T.SWORD_2, '4': T.SHIELD_2, '5': T.SWORD_3, '6': T.SHIELD_3,
+        's': T.M_SLIME, 'k': T.M_BAT, 'c': T.M_BEETLE, 'v': T.M_VINE,
+        'm': T.M_MASK, 'q': T.M_CRYS, 'w': T.M_WISP, 'u': T.M_QSTALK,
+        'g': T.M_GOLEM, 'x': T.M_SCORP, 'o': T.M_SUN, 'h': T.M_EMBER,
+        'j': T.M_JELLY, 'f': T.M_ANGLER, 'e': T.M_QUEEN, 'i': T.M_TORNADO,
+        'n': T.M_KNIGHT, 't': T.M_STALKER, 'z': T.M_MAGE, 'V': T.M_VOID,
+        'A': T.B_SLIME, 'C': T.B_WARDEN, 'E': T.B_SAND, 'L': T.B_LEVI, 'X': T.B_EYE,
+      };
+
+      const FLOOR_TEMPLATES = [
+        // 1F
+        [
+          "#####U#####",
+          "#p.s...y.p#",
+          "#a#.#Y#.#d#",
+          "#.#s...k#.#",
+          "#y#Y###Y#y#",
+          "#...N.s...#",
+          "#.#.###.#.#",
+          "#p#k.a.k#p#",
+          "#.#.###.#.#",
+          "#y.......y#",
+          "###########",
+        ],
+        // 2F
+        [
+          "###########",
+          "#y.s.#.b.U#",
+          "#.#Y#.#Y###",
+          "#a#p#.#d#p#",
+          "#.#.#c#.#.#",
+          "#k...B...c#",
+          "#.#.#.#.#.#",
+          "#1#y#.#y#y#",
+          "#.#..s..#.#",
+          "#p...D...a#",
+          "###########",
+        ],
+        // 3F
+        [
+          "###########",
+          "#U.Y.c.#.b#",
+          "#.#.#.#Y#.#",
+          "#p.a...a.p#",
+          "#.#.#c#.#.#",
+          "#N..k.c..$#",
+          "#.#.#.#.#.#",
+          "#y.k...v.y#",
+          "#.#..2..#.#",
+          "#a...D...y#",
+          "###########",
+        ],
+        // 4F
+        [
+          "###########",
+          "#a#p.U.p#d#",
+          "#Y###.###Y#",
+          "#c.y...y.c#",
+          "###.###.###",
+          "#p.v.c.v.p#",
+          "#.#B###B#.#",
+          "#y#a#H#d#y#",
+          "#.#.#r#.#.#",
+          "#D...v...b#",
+          "###########",
+        ],
+        // 5F
+        [
+          "###########",
+          "#a.P.U.P.d#",
+          "#####G#####",
+          "#v...A...v#",
+          "#.#.###.#.#",
+          "#y.b.c.r.y#",
+          "#.#.###.#.#",
+          "#p#v...v#p#",
+          "#.#..c..#.#",
+          "#y...D...y#",
+          "###########",
+        ],
+        // 6F
+        [
+          "###########",
+          "#U.Y.m.#.Q#",
+          "#.#.#.#B#.#",
+          "#a#p#...#d#",
+          "#.#.#v#.#.#",
+          "#m..B.H.b.#",
+          "#.#.#.#.#.#",
+          "#c#a#P#d#c#",
+          "#.#.###.#.#",
+          "#p...D...y#",
+          "###########",
+        ],
+        // 7F
+        [
+          "###########",
+          "#a#P#b#q.U#",
+          "#I#.#Y#.#.#",
+          "#P#a#.#d#P#",
+          "#.#.#m#.#.#",
+          "#q.Y.m.Y.q#",
+          "#.#.#.#.#.#",
+          "#y#p#I#p#y#",
+          "#.#.#a#.#.#",
+          "#D..m....d#",
+          "###########",
+        ],
+        // 8F
+        [
+          "###########",
+          "#3.w.U.w.4#",
+          "#.#..B..#.#",
+          "#y.q.a.q.y#",
+          "#.#.###.#.#",
+          "#N..m.q..$#",
+          "#.#.###.#.#",
+          "#p.d.y.a.p#",
+          "#.#.#.#.#.#",
+          "#b...m...D#",
+          "###########",
+        ],
+        // 9F
+        [
+          "###########",
+          "#U.Y.u.#.r#",
+          "#.#.#.#B#.#",
+          "#a.P...P.d#",
+          "#.#.#w#.#.#",
+          "#w.Y.q.Y.w#",
+          "#.#.#H#.#.#",
+          "#y.a#Q#d.y#",
+          "#.#.###.#.#",
+          "#p...D...b#",
+          "###########",
+        ],
+        // 10F
+        [
+          "###########",
+          "#P.a.U.d.P#",
+          "#####G#####",
+          "#u...C...u#",
+          "#.#.###.#.#",
+          "#w.Y.u.Y.w#",
+          "#.#.#.#.#.#",
+          "#b#p#.#p#r#",
+          "#.#.#.#.#.#",
+          "#D...w...y#",
+          "###########",
+        ],
+        // 11F
+        [
+          "###########",
+          "#a.g.#.g.U#",
+          "#.#Y#.#Y#.#",
+          "#P.y...y.d#",
+          "#.#.#u#.#.#",
+          "#N..g.g..$#",
+          "#.#.#.#.#.#",
+          "#g.a#I#d.g#",
+          "#.#.#P#.#.#",
+          "#y...D...b#",
+          "###########",
+        ],
+        // 12F
+        [
+          "###########",
+          "#U.B.x.#.b#",
+          "#.#.#.#B#.#",
+          "#a#P#.#P#d#",
+          "#.#.#g#.#.#",
+          "#x.Y.g.Y.x#",
+          "#.#.#.#.#.#",
+          "#y#a#H#d#y#",
+          "#.#.#S#.#.#",
+          "#p...y...D#",
+          "###########",
+        ],
+        // 13F
+        [
+          "###########",
+          "#P.o.U.o.P#",
+          "#.#..R..#.#",
+          "#a#x.b.x#d#",
+          "#.#.###.#.#",
+          "#o..g.g..o#",
+          "#.#.###.#.#",
+          "#y#P.a.P#y#",
+          "#.#.#.#.#.#",
+          "#D...x...r#",
+          "###########",
+        ],
+        // 14F
+        [
+          "###########",
+          "#y.h.U.h.y#",
+          "#####I#####",
+          "#S#a.o.d#S#",
+          "#.#.#h#.#.#",
+          "#o..B.B..o#",
+          "#.#.#.#.#.#",
+          "#a.y.#.b.d#",
+          "#.#.###.#.#",
+          "#P...D...P#",
+          "###########",
+        ],
+        // 15F
+        [
+          "###########",
+          "#5.P.U.P.6#",
+          "#####G#####",
+          "#h...E...h#",
+          "#.#.###.#.#",
+          "#o.B.S.B.o#",
+          "#.#.#.#.#.#",
+          "#a#h#.#h#d#",
+          "#.#.#.#.#.#",
+          "#y...y...D#",
+          "###########",
+        ],
+        // 16F
+        [
+          "###########",
+          "#U.Y.j.#.b#",
+          "#.#.#.#Y#.#",
+          "#a.P...P.d#",
+          "#.#.#h#.#.#",
+          "#N..j.B..j#",
+          "#.#.#.#.#.#",
+          "#j.a#I#d.j#",
+          "#.#.#S#.#.#",
+          "#P...D...y#",
+          "###########",
+        ],
+        // 17F
+        [
+          "###########",
+          "#b.f.#.f.U#",
+          "#.#B#.#B#.#",
+          "#S#a#.#d#S#",
+          "#.#.#j#.#.#",
+          "#f.Y.j.Y.f#",
+          "#.#.#.#.#.#",
+          "#y#P#H#P#y#",
+          "#.#.#a#.#.#",
+          "#D...f...d#",
+          "###########",
+        ],
+        // 18F
+        [
+          "###########",
+          "#P.e.U.e.P#",
+          "#.#..Y..#.#",
+          "#a.b...r.d#",
+          "#.#.#f#.#.#",
+          "#e..f.$..e#",
+          "#.#.#I#.#.#",
+          "#e.S#Q#S.e#",
+          "#.#.###.#.#",
+          "#y...b...D#",
+          "###########",
+        ],
+        // 19F
+        [
+          "###########",
+          "#U.R.i.#.r#",
+          "#.#.#.#R#.#",
+          "#a.S...S.d#",
+          "#.#.#e#.#.#",
+          "#N.B.i.B.i#",
+          "#.#.#.#.#.#",
+          "#y.a...d.y#",
+          "#.#.#.#.#.#",
+          "#P...D...P#",
+          "###########",
+        ],
+        // 20F
+        [
+          "###########",
+          "#S.a.U.d.S#",
+          "#####G#####",
+          "#i...L...i#",
+          "#.#.###.#.#",
+          "#e.Y.i.Y.e#",
+          "#.#.#.#.#.#",
+          "#P#e#.#e#P#",
+          "#.#.#.#.#.#",
+          "#D...b...y#",
+          "###########",
+        ],
+        // 21F
+        [
+          "###########",
+          "#y.n.#.n.U#",
+          "#.#Y#.#Y#.#",
+          "#a.S...S.d#",
+          "#.#.#i#.#.#",
+          "#N..n.B..b#",
+          "#.#.#.#.#.#",
+          "#n.a#I#d.n#",
+          "#.#.#S#.#.#",
+          "#P...D...r#",
+          "###########",
+        ],
+        // 22F
+        [
+          "###########",
+          "#U.B.t.#.b#",
+          "#.#.#.#B#.#",
+          "#S#a#.#d#S#",
+          "#.#.#n#.#.#",
+          "#t.Y.n.Y.t#",
+          "#.#.#.#.#.#",
+          "#y#S#H#S#y#",
+          "#.#.#a#.#.#",
+          "#a...d...D#",
+          "###########",
+        ],
+        // 23F
+        [
+          "###########",
+          "#r.z.U.z.r#",
+          "#.#..R..#.#",
+          "#a#S#.#S#d#",
+          "#.#.#t#.#.#",
+          "#t.B.t.B.z#",
+          "#.#.#.#.#.#",
+          "#P#a#.#d#P#",
+          "#.#.#.#.#.#",
+          "#D...t...y#",
+          "###########",
+        ],
+        // 24F
+        [
+          "###########",
+          "#S.V.U.V.S#",
+          "#####I#####",
+          "#a#S.z.S#d#",
+          "#.#.#V#.#.#",
+          "#V.B.S.B.V#",
+          "#.#.#.#.#.#",
+          "#a#P#.#P#d#",
+          "#.#.#z#.#.#",
+          "#r...D...r#",
+          "###########",
+        ],
+        // 25F
+        [
+          "###########",
+          "#S.a.S.d.S#",
+          "#.#..X..#.#",
+          "#z.B.R.B.z#",
+          "#.#.#.#.#.#",
+          "#V.Y.z.Y.V#",
+          "#.#.#.#.#.#",
+          "#P#a#.#d#P#",
+          "#.#.#.#.#.#",
+          "#....D....#",
+          "###########",
+        ],
+      ];
+
+      // =========================================================
+      // 4. GAME STATE, QUESTS & SAVE/UNDO
+      // =========================================================
+      let state = null;
+      let undoStack = [];
+      let animTime = 0;
+      let floatingTexts = [];
+      let shakeFrames = 0;
+
+      function createInitialState() {
+        const maps = FLOOR_TEMPLATES.map(rows =>
+          rows.map(r => r.split('').map(ch => CHAR_MAP[ch] ?? T.FLOOR))
+        );
+        return {
+          floor: 1,
+          maxFloor: 1,
+          px: 5,
+          py: 9,
+          hp: 800,
+          atk: 12,
+          def: 8,
+          gold: 10,
+          keys: { y: 1, b: 1, r: 0 },
+          weapon: '烤棉花糖树枝',
+          shield: '木炉星探险服',
+          hasPickaxe: false,
+          quests: {
+            banjoFound: false,
+            banjoDone: false,
+            shardFound: false,
+            shardDone: false,
+            coreFound: false,
+            coreDone: false,
+          },
+          shopCount: 0,
+          turns: 0,
+          kills: 0,
+          won: false,
+          maps,
+          logs: [
+            { text: '🚀 降落木炉星 1F！注意规划钥匙与战损，目标：25F 宇宙之眼！', color: 'text-amber-300' },
+            { text: '💡 提示：3F/8F/19F 有支线任务NPC，9F/12F/17F/22F 藏有量子暗墙！', color: 'text-cyan-300' },
+          ],
+        };
+      }
+
+      function cloneState(s) {
+        return JSON.parse(JSON.stringify(s));
+      }
+
+      function pushUndo() {
+        undoStack.push(cloneState(state));
+        if (undoStack.length > 30) undoStack.shift();
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem('ow_magic_tower_25f_v4', JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem('ow_magic_tower_25f_v4');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.maps) && parsed.maps.length === 25 && parsed.quests) {
+              return parsed;
+            }
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      // =========================================================
+      // 5. DETERMINISTIC COMBAT MATH
+      // =========================================================
+      function calcCombat(monster, player = state) {
+        const pDmg = Math.max(0, player.atk - monster.def);
+        const mDmg = Math.max(0, monster.atk - player.def);
+        if (pDmg <= 0) {
+          return { canBeat: false, damage: Infinity, rounds: Infinity };
+        }
+        const rounds = Math.ceil(monster.hp / pDmg);
+        const totalDmg = (rounds - 1) * mDmg;
+        return {
+          canBeat: totalDmg < player.hp,
+          damage: totalDmg,
+          rounds,
+        };
+      }
+
+      // =========================================================
+      // 6. UI HELPERS & TOAST
+      // =========================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+
+      function addLog(text, color = 'text-slate-200') {
+        state.logs.unshift({ text, color });
+        if (state.logs.length > 45) state.logs.pop();
+      }
+
+      function addFloatingText(gx, gy, text, color = '#fbbf24') {
+        floatingTexts.push({ gx, gy, text, color, life: 45, maxLife: 45 });
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.add('open');
+      }
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+      }
+
+      // =========================================================
+      // 7. STAIR SPAWNING, QUESTS, BOSS GATES & MOVEMENT
+      // =========================================================
+      function findTile(floorIdx, tileType) {
+        const grid = state.maps[floorIdx];
+        for (let y = 0; y < GRID_SIZE; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            if (grid[y][x] === tileType) return { x, y };
+          }
+        }
+        return { x: 5, y: 5 };
+      }
+
+      function stepNearTile(floorIdx, tileType) {
+        const pos = findTile(floorIdx, tileType);
+        const grid = state.maps[floorIdx];
+        const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+        for (const [dx, dy] of dirs) {
+          const nx = pos.x + dx;
+          const ny = pos.y + dy;
+          if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE && grid[ny][nx] === T.FLOOR) {
+            return { x: nx, y: ny };
+          }
+        }
+        return pos;
+      }
+
+      function handleNpcInteraction(floor) {
+        if (floor === 1) {
+          const msg = '🪵 费尔德斯巴：“欢迎来到木炉星魔塔！记得按 M 查看怪物战损，3F、8F、19F 有重要支线委托！”';
+          SFX.item();
+          addLog(msg, 'text-emerald-300');
+          showToast(msg);
+        } else if (floor === 3) {
+          if (state.quests.banjoDone) {
+            showToast('🪕 瑞贝克：“多亏你找回班卓琴，祝你一路平安！”');
+          } else if (state.quests.banjoFound) {
+            pushUndo();
+            state.quests.banjoDone = true;
+            state.keys.r += 1;
+            state.atk += 6;
+            state.hp += 300;
+            SFX.win();
+            addFloatingText(state.px, state.py, '支线完成! 红钥匙+1 攻+6', '#fde047');
+            addLog('🪕 【支线完成】将班卓琴还给 3F 瑞贝克！获得：红钥匙 ×1、攻击 +6、生命 +300！', 'text-amber-300');
+            showToast('🎉 支线完成！获得 红钥匙×1、攻击+6、生命+300！');
+          } else {
+            const msg = '🪕 瑞贝克（3F支线）：“我的班卓琴掉在 6F 蓝门后的密室里了，能帮我找回来吗？我会送你一把红钥匙！”';
+            SFX.item();
+            addLog(msg, 'text-amber-300');
+            showToast(msg);
+          }
+        } else if (floor === 8) {
+          if (state.quests.shardDone) {
+            showToast('⛏️ 挪麦学者：“寒冰镐可以击碎全塔的幽灵冰墙，去探索隐藏宝库吧！”');
+          } else if (state.quests.shardFound) {
+            pushUndo();
+            state.quests.shardDone = true;
+            state.hasPickaxe = true;
+            state.def += 5;
+            SFX.win();
+            addFloatingText(state.px, state.py, '解锁寒冰镐! 防+5', '#22d3ee');
+            addLog('⛏️ 【支线完成】将量子碎片交给 8F 挪麦学者！解锁「寒冰镐」（可击碎全塔冰墙），防御 +5！', 'text-cyan-300');
+            showToast('🎉 解锁「寒冰镐」！现在可以击碎全塔的冰墙了！');
+          } else {
+            const msg = '📜 挪麦学者（8F支线）：“9F 量子暗墙后藏着一块量子碎片，帮我找来即可为你铸造破除冰墙的【寒冰镐】！”';
+            SFX.item();
+            addLog(msg, 'text-cyan-300');
+            showToast(msg);
+          }
+        } else if (floor === 11) {
+          const msg = '⏳ 切特：“沙漏双星的怪物护甲很高，多利用篝火补给和宝石提升攻击力吧！”';
+          SFX.item(); addLog(msg, 'text-amber-200'); showToast(msg);
+        } else if (floor === 16) {
+          const msg = '🌊 加布罗：“20F 的深巨星海怪非常凶猛，记得先去 18F 冰墙后拿星核遗物给 19F 的伙伴哦。”';
+          SFX.item(); addLog(msg, 'text-cyan-200'); showToast(msg);
+        } else if (floor === 19) {
+          if (state.quests.coreDone) {
+            showToast('🌟 费尔德斯巴：“星核之力已融入你的宇航服，去决战吧！”');
+          } else if (state.quests.coreFound) {
+            pushUndo();
+            state.quests.coreDone = true;
+            state.atk += 10;
+            state.def += 10;
+            state.hp += 800;
+            SFX.win();
+            addFloatingText(state.px, state.py, '全属性+10 生命+800!', '#f472b6');
+            addLog('🌟 【支线完成】将星核遗物交给 19F 费尔德斯巴！攻击 +10、防御 +10、生命 +800！', 'text-rose-300');
+            showToast('🎉 终极支线完成！攻击+10、防御+10、生命+800！');
+          } else {
+            const msg = '🌟 费尔德斯巴（19F支线）：“18F 冰墙后面封存着【星核遗物】，帮我取来，我帮你把装备强化到巅峰！”';
+            SFX.item();
+            addLog(msg, 'text-rose-300');
+            showToast(msg);
+          }
+        } else if (floor === 21) {
+          const msg = '🌌 索拉努姆：“欢迎来到黑棘星核心，25F 宇宙之眼守护者正等待着你的最终挑战。”';
+          SFX.item(); addLog(msg, 'text-violet-300'); showToast(msg);
+        }
+        saveToStorage();
+        renderUI();
+      }
+
+      function tryMove(dx, dy) {
+        if (state.won) return;
+        const nx = state.px + dx;
+        const ny = state.py + dy;
+        if (nx < 0 || nx >= GRID_SIZE || ny < 0 || ny >= GRID_SIZE) return;
+
+        const grid = state.maps[state.floor - 1];
+        const tile = grid[ny][nx];
+
+        if (tile === T.WALL) {
+          SFX.warn();
+          return;
+        }
+
+        // Quantum Hidden/Illusion Wall
+        if (tile === T.HIDDEN) {
+          pushUndo();
+          grid[ny][nx] = T.FLOOR;
+          state.px = nx; state.py = ny; state.turns++;
+          SFX.secret();
+          addFloatingText(nx, ny, '发现量子暗墙!', '#a78bfa');
+          addLog(`🔮 识破了 ${state.floor}F 的量子暗墙，开辟出隐藏通道！`, 'text-violet-300');
+          showToast('🔮 发现量子暗墙！');
+          saveToStorage();
+          renderUI();
+          return;
+        }
+
+        // Ice / Ghost-Matter Wall
+        if (tile === T.ICE) {
+          if (state.hasPickaxe) {
+            pushUndo();
+            grid[ny][nx] = T.FLOOR;
+            state.px = nx; state.py = ny; state.turns++;
+            SFX.ice();
+            addFloatingText(nx, ny, '寒冰镐破障!', '#22d3ee');
+            addLog('⛏️ 使用寒冰镐击碎了幽灵冰墙！', 'text-cyan-300');
+            saveToStorage();
+            renderUI();
+          } else {
+            SFX.warn();
+            showToast('❄️ 幽灵冰墙挡路！需先完成 8F 挪麦学者支线获得「寒冰镐」');
+          }
+          return;
+        }
+
+        // Boss Seal Gate
+        if (tile === T.GATE) {
+          SFX.warn();
+          showToast('🔒 星域封印门！击败本层 Boss 后自动开启');
+          return;
+        }
+
+        // Key Doors
+        if (tile === T.DOOR_Y) {
+          if (state.keys.y > 0) {
+            pushUndo();
+            state.keys.y--;
+            grid[ny][nx] = T.FLOOR;
+            state.px = nx; state.py = ny; state.turns++;
+            SFX.door();
+            addFloatingText(nx, ny, '开启黄门', '#fbbf24');
+            addLog('🔑 使用黄钥匙开启了符文门。', 'text-amber-300');
+          } else {
+            SFX.warn(); showToast('缺少黄钥匙！'); return;
+          }
+        } else if (tile === T.DOOR_B) {
+          if (state.keys.b > 0) {
+            pushUndo();
+            state.keys.b--;
+            grid[ny][nx] = T.FLOOR;
+            state.px = nx; state.py = ny; state.turns++;
+            SFX.door();
+            addFloatingText(nx, ny, '开启蓝门', '#22d3ee');
+            addLog('🗝️ 使用蓝钥匙开启了量子门。', 'text-cyan-300');
+          } else {
+            SFX.warn(); showToast('缺少蓝钥匙！'); return;
+          }
+        } else if (tile === T.DOOR_R) {
+          if (state.keys.r > 0) {
+            pushUndo();
+            state.keys.r--;
+            grid[ny][nx] = T.FLOOR;
+            state.px = nx; state.py = ny; state.turns++;
+            SFX.door();
+            addFloatingText(nx, ny, '开启红门', '#fb7185');
+            addLog('🔐 使用红钥匙开启了星核门。', 'text-rose-300');
+          } else {
+            SFX.warn(); showToast('缺少红钥匙！'); return;
+          }
+        } else if (tile === T.SHOP) {
+          openShopModal();
+          return;
+        } else if (tile === T.NPC) {
+          handleNpcInteraction(state.floor);
+          return;
+        } else if (tile === T.UP) {
+          if (state.floor < 25) {
+            pushUndo();
+            state.floor++;
+            if (state.floor > state.maxFloor) state.maxFloor = state.floor;
+            const spawn = findTile(state.floor - 1, T.DOWN);
+            state.px = spawn.x;
+            state.py = spawn.y;
+            state.turns++;
+            SFX.stairs();
+            addLog(`▲ 登上 ${state.floor}F · ${getBiome(state.floor).name}。`, 'text-cyan-300');
+          }
+        } else if (tile === T.DOWN) {
+          if (state.floor > 1) {
+            pushUndo();
+            state.floor--;
+            const spawn = findTile(state.floor - 1, T.UP);
+            state.px = spawn.x;
+            state.py = spawn.y;
+            state.turns++;
+            SFX.stairs();
+            addLog(`▼ 返回 ${state.floor}F · ${getBiome(state.floor).name}。`, 'text-slate-300');
+          }
+        } else if (tile >= 30) {
+          const mon = MONSTERS[tile];
+          const res = calcCombat(mon);
+          if (!res.canBeat) {
+            SFX.warn();
+            if (res.damage === Infinity) {
+              showToast(`⚠️ 无法破防「${mon.name}」（需攻击 > ${mon.def}）！`);
+            } else {
+              showToast(`⚠️ 战损过高（需 ${res.damage} HP），先去发育再来！`);
+            }
+            return;
+          }
+          pushUndo();
+          state.hp -= res.damage;
+          state.gold += mon.gold;
+          state.kills++;
+          grid[ny][nx] = T.FLOOR;
+          state.px = nx; state.py = ny; state.turns++;
+          shakeFrames = mon.isBoss ? 12 : 6;
+          SFX.hit();
+          addFloatingText(nx, ny, res.damage === 0 ? `无伤! +${mon.gold}🪙` : `-${res.damage} ❤️`, res.damage === 0 ? '#4ade80' : '#fb7185');
+          addLog(`⚔️ 击败「${mon.name}」，损失 ${res.damage} HP，获得 ${mon.gold} 星币。`, mon.isBoss ? 'text-amber-300 font-bold' : 'text-orange-200');
+
+          // Unlock Boss Seal Gate on same floor
+          if (mon.isBoss && tile !== T.B_EYE) {
+            let opened = false;
+            for (let gy = 0; gy < GRID_SIZE; gy++) {
+              for (let gx = 0; gx < GRID_SIZE; gx++) {
+                if (grid[gy][gx] === T.GATE) {
+                  grid[gy][gx] = T.FLOOR;
+                  opened = true;
+                }
+              }
+            }
+            let bossBonus = '';
+            if (tile === T.B_SLIME) { state.keys.b += 1; state.hp += 200; bossBonus = '蓝钥匙×1、生命+200'; }
+            else if (tile === T.B_WARDEN) { state.keys.r += 1; state.atk += 5; bossBonus = '红钥匙×1、攻击+5'; }
+            else if (tile === T.B_SAND) { state.keys.r += 1; state.def += 5; bossBonus = '红钥匙×1、防御+5'; }
+            else if (tile === T.B_LEVI) { state.atk += 6; state.def += 6; state.hp += 500; bossBonus = '攻防+6、生命+500'; }
+            if (opened) {
+              SFX.secret();
+              showToast(`🏆 击败 ${mon.name}！封印门已开，掉落：${bossBonus}！`);
+              addLog(`🔓 Boss 已被击败，封印门开启！Boss 掉落奖励：${bossBonus}！`, 'text-emerald-300');
+            }
+          }
+
+          if (tile === T.B_EYE) {
+            state.won = true;
+            SFX.win();
+            setTimeout(() => showWinModal(), 350);
+          }
+        } else {
+          pushUndo();
+          state.px = nx; state.py = ny; state.turns++;
+          if (tile === T.FLOOR) {
+            SFX.step();
+          } else {
+            grid[ny][nx] = T.FLOOR;
+            handlePickup(tile, nx, ny);
+          }
+        }
+
+        saveToStorage();
+        renderUI();
+      }
+
+      function handlePickup(tile, x, y) {
+        switch (tile) {
+          case T.KEY_Y:
+            state.keys.y++; SFX.key();
+            addFloatingText(x, y, '+1 黄钥匙', '#fbbf24');
+            addLog('🔑 拾取黄钥匙 ×1。', 'text-amber-300');
+            break;
+          case T.KEY_B:
+            state.keys.b++; SFX.key();
+            addFloatingText(x, y, '+1 蓝钥匙', '#22d3ee');
+            addLog('🗝️ 拾取蓝钥匙 ×1。', 'text-cyan-300');
+            break;
+          case T.KEY_R:
+            state.keys.r++; SFX.key();
+            addFloatingText(x, y, '+1 红钥匙', '#fb7185');
+            addLog('🔐 拾取红钥匙 ×1。', 'text-rose-300');
+            break;
+          case T.POT_R:
+            state.hp += 150; SFX.item();
+            addFloatingText(x, y, '+150 ❤️', '#f87171');
+            addLog('🧪 饮用热可可药水，生命 +150。', 'text-rose-300');
+            break;
+          case T.POT_B:
+            state.hp += 420; SFX.item();
+            addFloatingText(x, y, '+420 ❤️', '#60a5fa');
+            addLog('🧪 饮用星露药水，生命 +420。', 'text-sky-300');
+            break;
+          case T.POT_S:
+            state.hp += 1000; SFX.item();
+            addFloatingText(x, y, '+1000 ❤️', '#c084fc');
+            addLog('✨ 饮用量子秘酿，生命 +1000！', 'text-violet-300');
+            break;
+          case T.GEM_ATK:
+            state.atk += 2; SFX.item();
+            addFloatingText(x, y, '+2 ⚔️', '#fb923c');
+            addLog('💎 吸收红耀石宝石，攻击 +2！', 'text-orange-300');
+            break;
+          case T.GEM_DEF:
+            state.def += 2; SFX.item();
+            addFloatingText(x, y, '+2 🛡️', '#38bdf8');
+            addLog('💠 吸收蓝量子宝石，防御 +2！', 'text-cyan-300');
+            break;
+          case T.QUEST_ITEM:
+            SFX.win();
+            if (state.floor === 6) {
+              state.quests.banjoFound = true;
+              addFloatingText(x, y, '找到班卓琴!', '#fde047');
+              addLog('🪕 获得任务物品【瑞贝克的班卓琴】！快回 3F 交还给他。', 'text-amber-300');
+              showToast('🪕 找到班卓琴！请回 3F 交给瑞贝克');
+            } else if (state.floor === 9) {
+              state.quests.shardFound = true;
+              addFloatingText(x, y, '找到量子碎片!', '#a78bfa');
+              addLog('🔮 获得任务物品【量子碎片】！快回 8F 交给挪麦学者解锁寒冰镐。', 'text-violet-300');
+              showToast('🔮 找到量子碎片！请回 8F 交给挪麦学者');
+            } else if (state.floor === 18) {
+              state.quests.coreFound = true;
+              addFloatingText(x, y, '找到星核遗物!', '#f472b6');
+              addLog('🌟 获得任务物品【星核遗物】！快去 19F 交给费尔德斯巴。', 'text-rose-300');
+              showToast('🌟 找到星核遗物！请去 19F 交给费尔德斯巴');
+            }
+            break;
+          case T.SWORD_1:
+            state.atk += 12; state.weapon = '挪麦光刃'; SFX.win();
+            addFloatingText(x, y, '+12 ⚔️ 挪麦光刃!', '#fde047');
+            addLog('🗡️ 获得「挪麦光刃」，攻击 +12！', 'text-yellow-300');
+            showToast('🗡️ 获得新武器：挪麦光刃 (攻击 +12)');
+            break;
+          case T.SHIELD_1:
+            state.def += 12; state.shield = '钛金宇航服'; SFX.win();
+            addFloatingText(x, y, '+12 🛡️ 钛金甲!', '#67e8f9');
+            addLog('🛡️ 获得「钛金宇航服」，防御 +12！', 'text-cyan-300');
+            showToast('🛡️ 获得新防具：钛金宇航服 (防御 +12)');
+            break;
+          case T.SWORD_2:
+            state.atk += 28; state.weapon = '量子战戟'; SFX.win();
+            addFloatingText(x, y, '+28 ⚔️ 量子战戟!', '#fde047');
+            addLog('🗡️ 获得「量子战戟」，攻击 +28！', 'text-yellow-300');
+            showToast('🗡️ 获得新武器：量子战戟 (攻击 +28)');
+            break;
+          case T.SHIELD_2:
+            state.def += 28; state.shield = '挪麦符文甲'; SFX.win();
+            addFloatingText(x, y, '+28 🛡️ 符文甲!', '#67e8f9');
+            addLog('🛡️ 获得「挪麦符文甲」，防御 +28！', 'text-cyan-300');
+            showToast('🛡️ 获得新防具：挪麦符文甲 (防御 +28)');
+            break;
+          case T.SWORD_3:
+            state.atk += 55; state.weapon = '星核圣剑'; SFX.win();
+            addFloatingText(x, y, '+55 ⚔️ 星核圣剑!', '#fde047');
+            addLog('🗡️ 获得终极神兵「星核圣剑」，攻击 +55！', 'text-yellow-300');
+            showToast('🗡️ 获得终极武器：星核圣剑 (攻击 +55)');
+            break;
+          case T.SHIELD_3:
+            state.def += 55; state.shield = '宇宙之眼壁垒'; SFX.win();
+            addFloatingText(x, y, '+55 🛡️ 宇宙壁垒!', '#67e8f9');
+            addLog('🛡️ 获得终极防具「宇宙之眼壁垒」，防御 +55！', 'text-cyan-300');
+            showToast('🛡️ 获得终极防具：宇宙之眼壁垒 (防御 +55)');
+            break;
+        }
+      }
+
+      // =========================================================
+      // 8. MODALS (BOOK, JUMP, SHOP, WIN)
+      // =========================================================
+      function getFloorMonsters(floorIdx) {
+        const seen = new Set();
+        const list = [];
+        const grid = state.maps[floorIdx];
+        for (let y = 0; y < GRID_SIZE; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            const t = grid[y][x];
+            if (t >= 30 && !seen.has(t)) {
+              seen.add(t);
+              list.push(MONSTERS[t]);
+            }
+          }
+        }
+        return list;
+      }
+
+      function openBookModal() {
+        const listEl = document.getElementById('bookList');
+        const mons = getFloorMonsters(state.floor - 1);
+        if (mons.length === 0) {
+          listEl.innerHTML = '<div class="text-center text-slate-400 py-6 text-sm">本层怪物已全部清空！</div>';
+        } else {
+          listEl.innerHTML = '';
+          mons.forEach(m => {
+            const res = calcCombat(m);
+            const dmgText = res.damage === Infinity
+              ? '<span class="text-rose-400 font-black">无法破防</span>'
+              : res.damage === 0
+                ? '<span class="text-emerald-400 font-black">0 (无伤)</span>'
+                : `<span class="${res.canBeat ? 'text-amber-300' : 'text-rose-400'} font-black">-${res.damage} HP</span>`;
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between gap-3 bg-slate-900/80 border ${m.isBoss ? 'border-amber-500/70' : 'border-slate-700'} rounded-xl p-2.5`;
+            row.innerHTML = `
+              <div class="flex items-center gap-2.5">
+                <canvas class="mini-mon rounded-lg bg-slate-950 border border-slate-700 shrink-0" width="42" height="42" data-mid="${m.id}"></canvas>
+                <div>
+                  <div class="text-sm font-black ${m.isBoss ? 'text-amber-300' : 'text-white'}">${m.name}</div>
+                  <div class="text-xs text-slate-400">❤️ ${m.hp} · ⚔️ ${m.atk} · 🛡️ ${m.def} · 🪙 ${m.gold}</div>
+                </div>
+              </div>
+              <div class="text-right text-xs">
+                <div class="text-slate-400">预计战损</div>
+                <div>${dmgText}</div>
+              </div>
+            `;
+            listEl.appendChild(row);
+          });
+          listEl.querySelectorAll('.mini-mon').forEach(c => {
+            const cctx = c.getContext('2d');
+            drawMonster(cctx, Number(c.dataset.mid), 21, 22, 34, 0);
+          });
+        }
+        openModal('modalBook');
+      }
+
+      function openJumpModal() {
+        const gridEl = document.getElementById('jumpGrid');
+        gridEl.innerHTML = '';
+        for (let f = 1; f <= 25; f++) {
+          const unlocked = f <= state.maxFloor;
+          const isCurrent = f === state.floor;
+          const btn = document.createElement('button');
+          btn.className = `cartoon-btn py-2 text-xs ${
+            isCurrent
+              ? 'bg-amber-500 text-slate-950 border-amber-200'
+              : unlocked
+                ? 'bg-slate-700 hover:bg-slate-600 text-white'
+                : 'bg-slate-900 text-slate-600'
+          }`;
+          btn.disabled = !unlocked;
+          btn.textContent = `${f}F`;
+          btn.addEventListener('click', () => {
+            if (!unlocked || f === state.floor) return;
+            pushUndo();
+            const goingUp = f > state.floor;
+            state.floor = f;
+            const target = findTile(f - 1, f === 1 ? T.UP : (goingUp ? T.DOWN : T.UP));
+            state.px = target.x;
+            state.py = target.y;
+            state.turns++;
+            SFX.stairs();
+            addLog(`🚀 空间跃迁至 ${f}F · ${getBiome(f).name}。`, 'text-cyan-300');
+            closeModal('modalJump');
+            saveToStorage();
+            renderUI();
+          });
+          gridEl.appendChild(btn);
+        }
+        openModal('modalJump');
+      }
+
+      function openShopModal() {
+        const cost = 30 + state.shopCount * 20;
+        document.getElementById('shopGold').textContent = state.gold;
+        const optsEl = document.getElementById('shopOptions');
+        const items = [
+          { label: '❤️ 烤棉花糖套餐（生命 +900）', apply: () => { state.hp += 900; } },
+          { label: '⚔️ 磨砺星核刃（攻击 +8）', apply: () => { state.atk += 8; } },
+          { label: '🛡️ 强化宇航甲（防御 +8）', apply: () => { state.def += 8; } },
+        ];
+        optsEl.innerHTML = '';
+        items.forEach(item => {
+          const btn = document.createElement('button');
+          btn.className = 'cartoon-btn w-full flex items-center justify-between px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm';
+          btn.disabled = state.gold < cost;
+          btn.innerHTML = `<span>${item.label}</span><span class="text-yellow-300 font-black">${cost} 🪙</span>`;
+          btn.addEventListener('click', () => {
+            if (state.gold < cost) return;
+            pushUndo();
+            state.gold -= cost;
+            state.shopCount++;
+            item.apply();
+            SFX.item();
+            addLog(`🔥 篝火补给消费 ${cost} 星币：${item.label}`, 'text-amber-300');
+            saveToStorage();
+            renderUI();
+            openShopModal();
+          });
+          optsEl.appendChild(btn);
+        });
+        openModal('modalShop');
+      }
+
+      function showWinModal() {
+        document.getElementById('winStats').innerHTML = `
+          <div>总探险步数：<strong class="text-amber-300">${state.turns} 步</strong></div>
+          <div>击败怪物数：<strong class="text-cyan-300">${state.kills} 只</strong></div>
+          <div>最终属性：<strong class="text-white">❤️ ${state.hp} · ⚔️ ${state.atk} · 🛡️ ${state.def}</strong></div>
+        `;
+        openModal('modalWin');
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
+        }
+      }
+
+      // =========================================================
+      // 9. OUTER WILDS CARTOON CANVAS RENDERER
+      // =========================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const avatarCanvas = document.getElementById('avatarCanvas');
+      const avatarCtx = avatarCanvas.getContext('2d');
+      let tilePx = 44;
+
+      function resizeBoard() {
+        const container = document.getElementById('boardContainer');
+        const avail = Math.min(container.clientWidth - 20, 520);
+        tilePx = Math.max(26, Math.floor(avail / GRID_SIZE));
+        const size = tilePx * GRID_SIZE;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = size * dpr;
+        canvas.height = size * dpr;
+        canvas.style.width = `${size}px`;
+        canvas.style.height = `${size}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.roundRect(x, y, w, h, r);
+      }
+
+      function drawExplorer(c, cx, cy, s, t) {
+        const bob = Math.sin(t * 0.08) * (s * 0.04);
+        c.save();
+        c.translate(cx, cy + bob);
+
+        c.fillStyle = 'rgba(0,0,0,0.35)';
+        c.beginPath();
+        c.ellipse(0, s * 0.36, s * 0.28, s * 0.1, 0, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#92400e';
+        c.strokeStyle = '#18181b';
+        c.lineWidth = Math.max(1.5, s * 0.055);
+        roundRect(c, -s * 0.28, -s * 0.04, s * 0.56, s * 0.34, s * 0.1);
+        c.fill(); c.stroke();
+
+        c.fillStyle = '#0284c7';
+        roundRect(c, -s * 0.22, -s * 0.02, s * 0.44, s * 0.34, s * 0.12);
+        c.fill(); c.stroke();
+
+        c.fillStyle = '#f59e0b';
+        roundRect(c, -s * 0.24, -s * 0.06, s * 0.48, s * 0.11, s * 0.05);
+        c.fill(); c.stroke();
+
+        c.fillStyle = '#fef3c7';
+        c.beginPath();
+        c.arc(0, -s * 0.18, s * 0.24, 0, Math.PI * 2);
+        c.fill(); c.stroke();
+
+        c.fillStyle = '#38bdf8';
+        c.beginPath();
+        c.arc(0, -s * 0.17, s * 0.18, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#0f172a';
+        const eyePairs = [[-0.07, -0.21, 0.032], [0.07, -0.21, 0.032], [-0.08, -0.13, 0.026], [0.08, -0.13, 0.026]];
+        eyePairs.forEach(([ex, ey, er]) => {
+          c.beginPath(); c.arc(s * ex, s * ey, s * er, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(s * (ex - 0.01), s * (ey - 0.01), s * er * 0.35, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#0f172a';
+        });
+
+        c.strokeStyle = '#d97706';
+        c.lineWidth = Math.max(1.5, s * 0.05);
+        c.beginPath(); c.moveTo(s * 0.22, s * 0.2); c.lineTo(s * 0.34, -s * 0.18); c.stroke();
+        c.fillStyle = '#fffbeb';
+        c.strokeStyle = '#18181b';
+        c.lineWidth = 1.2;
+        roundRect(c, s * 0.29, -s * 0.25, s * 0.1, s * 0.1, 3);
+        c.fill(); c.stroke();
+
+        c.restore();
+      }
+
+      function drawMonster(c, id, cx, cy, s, t) {
+        const m = MONSTERS[id];
+        if (!m) return;
+        const bob = Math.sin(t * 0.09 + cx) * (s * 0.05);
+        c.save();
+        c.translate(cx, cy + bob);
+        c.strokeStyle = '#12131c';
+        c.lineWidth = Math.max(1.5, s * 0.055);
+
+        if (m.isBoss) {
+          c.save();
+          c.strokeStyle = m.color;
+          c.globalAlpha = 0.45 + 0.25 * Math.sin(t * 0.1);
+          c.lineWidth = 2.5;
+          c.beginPath(); c.arc(0, 0, s * 0.42, 0, Math.PI * 2); c.stroke();
+          c.restore();
+        }
+
+        if (m.shape === 'eye') {
+          c.save();
+          c.rotate(t * 0.025);
+          c.strokeStyle = '#a78bfa';
+          c.lineWidth = Math.max(2, s * 0.06);
+          c.beginPath(); c.ellipse(0, 0, s * 0.38, s * 0.18, 0.4, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.ellipse(0, 0, s * 0.38, s * 0.18, -0.4, 0, Math.PI * 2); c.stroke();
+          c.restore();
+          c.fillStyle = '#1e1b4b';
+          c.beginPath(); c.arc(0, 0, s * 0.25, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = '#f59e0b';
+          c.beginPath(); c.arc(0, 0, s * 0.13, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#0f172a';
+          c.beginPath(); c.arc(0, 0, s * 0.06, 0, Math.PI * 2); c.fill();
+        } else if (m.shape === 'blob') {
+          if (m.isBoss) c.scale(1.18, 1.18);
+          c.fillStyle = m.color;
+          c.beginPath();
+          c.arc(0, s * 0.04, s * 0.28, Math.PI, 0);
+          c.quadraticCurveTo(s * 0.3, s * 0.28, 0, s * 0.28);
+          c.quadraticCurveTo(-s * 0.3, s * 0.28, -s * 0.28, s * 0.04);
+          c.fill(); c.stroke();
+          c.fillStyle = '#0f172a';
+          c.beginPath(); c.arc(-s * 0.09, s * 0.04, s * 0.04, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(s * 0.09, s * 0.04, s * 0.04, 0, Math.PI * 2); c.fill();
+          if (m.isBoss) {
+            c.fillStyle = '#fde047';
+            c.beginPath();
+            c.moveTo(-s * 0.14, -s * 0.22); c.lineTo(-s * 0.08, -s * 0.35); c.lineTo(0, -s * 0.24);
+            c.lineTo(s * 0.08, -s * 0.35); c.lineTo(s * 0.14, -s * 0.22); c.closePath();
+            c.fill(); c.stroke();
+          }
+        } else if (m.shape === 'wing') {
+          c.fillStyle = m.color;
+          c.beginPath();
+          c.moveTo(-s * 0.34, -s * 0.05);
+          c.quadraticCurveTo(-s * 0.18, -s * 0.26, 0, -s * 0.1);
+          c.quadraticCurveTo(s * 0.18, -s * 0.26, s * 0.34, -s * 0.05);
+          c.quadraticCurveTo(s * 0.18, s * 0.22, 0, s * 0.24);
+          c.quadraticCurveTo(-s * 0.18, s * 0.22, -s * 0.34, -s * 0.05);
+          c.fill(); c.stroke();
+          c.fillStyle = '#fef08a';
+          c.beginPath(); c.arc(0, -s * 0.03, s * 0.05, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(-s * 0.1, s * 0.05, s * 0.035, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(s * 0.1, s * 0.05, s * 0.035, 0, Math.PI * 2); c.fill();
+        } else if (m.shape === 'mask') {
+          if (m.isBoss) c.scale(1.15, 1.15);
+          c.fillStyle = m.color;
+          roundRect(c, -s * 0.24, -s * 0.26, s * 0.48, s * 0.52, s * 0.1);
+          c.fill(); c.stroke();
+          c.fillStyle = '#0f172a';
+          roundRect(c, -s * 0.15, -s * 0.1, s * 0.1, s * 0.08, 2); c.fill();
+          roundRect(c, s * 0.05, -s * 0.1, s * 0.1, s * 0.08, 2); c.fill();
+          c.beginPath(); c.arc(0, -s * 0.18, s * 0.04, 0, Math.PI * 2); c.fill();
+        } else {
+          if (m.isBoss) c.scale(1.18, 1.18);
+          c.fillStyle = m.color;
+          c.beginPath(); c.arc(0, 0, s * 0.27, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = '#fef08a';
+          c.beginPath();
+          c.moveTo(-s * 0.2, -s * 0.18); c.lineTo(-s * 0.3, -s * 0.34); c.lineTo(-s * 0.06, -s * 0.24);
+          c.moveTo(s * 0.2, -s * 0.18); c.lineTo(s * 0.3, -s * 0.34); c.lineTo(s * 0.06, -s * 0.24);
+          c.fill(); c.stroke();
+          c.fillStyle = '#fef08a';
+          c.beginPath(); c.arc(-s * 0.09, -s * 0.03, s * 0.055, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(s * 0.09, -s * 0.03, s * 0.055, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#0f172a';
+          c.beginPath(); c.arc(-s * 0.09, -s * 0.03, s * 0.025, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(s * 0.09, -s * 0.03, s * 0.025, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      }
+
+      function drawTile(x, y, tile, biome) {
+        const s = tilePx;
+        const px = x * s;
+        const py = y * s;
+        const cx = px + s / 2;
+        const cy = py + s / 2;
+
+        ctx.fillStyle = (x + y) % 2 === 0 ? biome.floorA : biome.floorB;
+        ctx.fillRect(px, py, s, s);
+
+        if (tile === T.WALL || tile === T.HIDDEN) {
+          ctx.fillStyle = biome.wallFace;
+          ctx.fillRect(px + 1, py + 1, s - 2, s - 2);
+          ctx.fillStyle = biome.wallTop;
+          roundRect(ctx, px + 2, py + 2, s - 4, s * 0.72, 6);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          if (tile === T.HIDDEN) {
+            // Subtle quantum shimmer hint!
+            const shimmer = 0.2 + 0.25 * Math.sin(animTime * 0.1 + x + y);
+            ctx.fillStyle = `rgba(167, 139, 250, ${shimmer})`;
+            ctx.beginPath();
+            ctx.arc(cx, cy - s * 0.1, s * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          return;
+        }
+
+        if (tile === T.ICE) {
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 2;
+          roundRect(ctx, px + 3, py + 3, s - 6, s - 6, 7);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#cffafe';
+          ctx.font = `${Math.floor(s * 0.45)}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('❄️', cx, cy + 1);
+          return;
+        }
+
+        if (tile === T.GATE) {
+          ctx.fillStyle = '#4c1d95';
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.5;
+          roundRect(ctx, px + 3, py + 3, s - 6, s - 6, 7);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.font = `${Math.floor(s * 0.45)}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('🔒', cx, cy + 1);
+          return;
+        }
+
+        if (tile === T.UP || tile === T.DOWN) {
+          ctx.fillStyle = tile === T.UP ? 'rgba(34, 211, 238, 0.22)' : 'rgba(245, 158, 11, 0.22)';
+          roundRect(ctx, px + 4, py + 4, s - 8, s - 8, 8);
+          ctx.fill();
+          ctx.strokeStyle = tile === T.UP ? '#22d3ee' : '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = tile === T.UP ? '#67e8f9' : '#fde68a';
+          ctx.font = `900 ${Math.floor(s * 0.42)}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(tile === T.UP ? '▲' : '▼', cx, cy + 1);
+          return;
+        }
+
+        if (tile === T.DOOR_Y || tile === T.DOOR_B || tile === T.DOOR_R) {
+          const color = tile === T.DOOR_Y ? '#f59e0b' : tile === T.DOOR_B ? '#22d3ee' : '#f43f5e';
+          ctx.fillStyle = color;
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2;
+          roundRect(ctx, px + 4, py + 3, s - 8, s - 6, 6);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(cx, cy - s * 0.04, s * 0.09, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(cx - s * 0.03, cy, s * 0.06, s * 0.16);
+          return;
+        }
+
+        if (tile === T.KEY_Y || tile === T.KEY_B || tile === T.KEY_R) {
+          const color = tile === T.KEY_Y ? '#fbbf24' : tile === T.KEY_B ? '#38bdf8' : '#fb7185';
+          ctx.save();
+          ctx.translate(cx, cy + Math.sin(animTime * 0.08 + x) * 2);
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2;
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(-s * 0.1, -s * 0.06, s * 0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          roundRect(ctx, -s * 0.02, -s * 0.04, s * 0.24, s * 0.08, 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        if (tile === T.POT_R || tile === T.POT_B || tile === T.POT_S) {
+          const color = tile === T.POT_R ? '#fb7185' : tile === T.POT_B ? '#60a5fa' : '#c084fc';
+          ctx.save();
+          ctx.translate(cx, cy + Math.sin(animTime * 0.07 + y) * 1.5);
+          ctx.fillStyle = color;
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, s * 0.06, s * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fef3c7';
+          roundRect(ctx, -s * 0.08, -s * 0.22, s * 0.16, s * 0.1, 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        if (tile === T.GEM_ATK || tile === T.GEM_DEF) {
+          const color = tile === T.GEM_ATK ? '#fb923c' : '#38bdf8';
+          ctx.save();
+          ctx.translate(cx, cy + Math.sin(animTime * 0.09 + x + y) * 2);
+          ctx.fillStyle = color;
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -s * 0.24); ctx.lineTo(s * 0.2, 0); ctx.lineTo(0, s * 0.24); ctx.lineTo(-s * 0.2, 0);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        if (tile === T.SHOP) {
+          ctx.fillStyle = '#78350f';
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 1.8;
+          roundRect(ctx, cx - s * 0.24, cy + s * 0.1, s * 0.48, s * 0.12, 3);
+          ctx.fill(); ctx.stroke();
+          const flicker = Math.sin(animTime * 0.25) * 2;
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(cx - s * 0.18, cy + s * 0.12);
+          ctx.quadraticCurveTo(cx, cy - s * 0.34 + flicker, cx + s * 0.18, cy + s * 0.12);
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(cx - s * 0.09, cy + s * 0.12);
+          ctx.quadraticCurveTo(cx, cy - s * 0.18 - flicker, cx + s * 0.09, cy + s * 0.12);
+          ctx.fill();
+          return;
+        }
+
+        if (tile === T.NPC) {
+          ctx.fillStyle = '#34d399';
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy - s * 0.04, s * 0.22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = `900 ${Math.floor(s * 0.36)}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('!', cx, cy - s * 0.02);
+          return;
+        }
+
+        if (tile === T.QUEST_ITEM) {
+          ctx.font = `${Math.floor(s * 0.56)}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const icon = state.floor === 6 ? '🪕' : state.floor === 9 ? '🔮' : '🌟';
+          ctx.fillText(icon, cx, cy + Math.sin(animTime * 0.09) * 2.5);
+          return;
+        }
+
+        if (tile >= T.SWORD_1 && tile <= T.SHIELD_3) {
+          const isSword = tile % 2 === 1;
+          ctx.font = `${Math.floor(s * 0.56)}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(isSword ? '🗡️' : '🛡️', cx, cy + Math.sin(animTime * 0.08) * 2);
+          return;
+        }
+
+        if (tile >= 30) {
+          drawMonster(ctx, tile, cx, cy, s, animTime);
+        }
+      }
+
+      function renderLoop() {
+        animTime++;
+        const biome = getBiome(state.floor);
+        const grid = state.maps[state.floor - 1];
+
+        ctx.save();
+        if (shakeFrames > 0) {
+          shakeFrames--;
+          ctx.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5);
+        }
+
+        ctx.clearRect(0, 0, tilePx * GRID_SIZE, tilePx * GRID_SIZE);
+
+        for (let y = 0; y < GRID_SIZE; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            drawTile(x, y, grid[y][x], biome);
+          }
+        }
+
+        drawExplorer(ctx, (state.px + 0.5) * tilePx, (state.py + 0.5) * tilePx, tilePx, animTime);
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.life--;
+          const progress = 1 - ft.life / ft.maxLife;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - progress);
+          ctx.font = `900 ${Math.max(11, Math.floor(tilePx * 0.32))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          const tx = (ft.gx + 0.5) * tilePx;
+          const ty = (ft.gy + 0.3) * tilePx - progress * 22;
+          ctx.strokeText(ft.text, tx, ty);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, tx, ty);
+          ctx.restore();
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        ctx.restore();
+
+        avatarCtx.clearRect(0, 0, 56, 56);
+        drawExplorer(avatarCtx, 28, 30, 52, animTime);
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      // =========================================================
+      // 10. UI SYNC
+      // =========================================================
+      function renderUI() {
+        const biome = getBiome(state.floor);
+        document.getElementById('biomeBadge').textContent = `${state.floor}F · ${biome.name}`;
+        document.getElementById('turnCounter').textContent = `步数: ${state.turns}`;
+        document.getElementById('statHp').textContent = state.hp;
+        document.getElementById('statAtk').textContent = state.atk;
+        document.getElementById('statDef').textContent = state.def;
+        document.getElementById('statGold').textContent = state.gold;
+        document.getElementById('keyYellow').textContent = state.keys.y;
+        document.getElementById('keyBlue').textContent = state.keys.b;
+        document.getElementById('keyRed').textContent = state.keys.r;
+        document.getElementById('weaponLabel').textContent = `🗡️ ${state.weapon}`;
+        document.getElementById('shieldLabel').textContent = `🛡️ ${state.shield}`;
+
+        const pickEl = document.getElementById('pickaxeBadge');
+        if (state.hasPickaxe) {
+          pickEl.textContent = '寒冰镐 (已解锁)';
+          pickEl.className = 'text-cyan-300 font-black';
+        } else {
+          pickEl.textContent = '未解锁 (8F支线)';
+          pickEl.className = 'text-slate-400 font-bold';
+        }
+
+        document.getElementById('btnUndo').disabled = undoStack.length === 0;
+
+        const logBox = document.getElementById('logBox');
+        logBox.innerHTML = state.logs
+          .map(l => `<div class="${l.color} bg-slate-900/60 px-2.5 py-1.5 rounded-lg border border-slate-800">${l.text}</div>`)
+          .join('');
+
+        const mini = document.getElementById('miniBestiary');
+        const mons = getFloorMonsters(state.floor - 1);
+        if (mons.length === 0) {
+          mini.innerHTML = '<div class="text-slate-400">本层已安全清空 ✨</div>';
+        } else {
+          mini.innerHTML = mons.map(m => {
+            const res = calcCombat(m);
+            const tag = res.damage === Infinity
+              ? '<span class="text-rose-400 font-bold">破防不能</span>'
+              : res.damage === 0
+                ? '<span class="text-emerald-400 font-bold">无伤</span>'
+                : `<span class="${res.canBeat ? 'text-amber-300' : 'text-rose-400'} font-bold">-${res.damage} HP</span>`;
+            return `<div class="flex items-center justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border ${m.isBoss ? 'border-amber-500/50' : 'border-slate-800'}">
+              <span class="font-bold ${m.isBoss ? 'text-amber-300' : 'text-slate-200'}">${m.name}</span>
+              <span>${tag}</span>
+            </div>`;
+          }).join('');
+        }
+      }
+
+      // =========================================================
+      // 11. BACKGROUND STARFIELD & INPUTS
+      // =========================================================
+      function initStarfield() {
+        const sc = document.getElementById('starfield');
+        const sctx = sc.getContext('2d');
+        let stars = [];
+        function resizeStars() {
+          sc.width = window.innerWidth;
+          sc.height = window.innerHeight;
+          stars = Array.from({ length: 85 }, () => ({
+            x: Math.random() * sc.width,
+            y: Math.random() * sc.height,
+            r: Math.random() * 1.6 + 0.5,
+            phase: Math.random() * Math.PI * 2,
+          }));
+        }
+        resizeStars();
+        window.addEventListener('resize', resizeStars);
+        function drawStars() {
+          sctx.clearRect(0, 0, sc.width, sc.height);
+          const now = Date.now() * 0.002;
+          stars.forEach(st => {
+            const alpha = 0.25 + 0.65 * Math.abs(Math.sin(now + st.phase));
+            sctx.fillStyle = `rgba(254, 243, 199, ${alpha})`;
+            sctx.beginPath(); sctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); sctx.fill();
+          });
+          requestAnimationFrame(drawStars);
+        }
+        drawStars();
+      }
+
+      window.addEventListener('keydown', e => {
+        const anyModalOpen = document.querySelector('.modal-backdrop.open');
+        if (e.key === 'Escape' && anyModalOpen) {
+          anyModalOpen.classList.remove('open');
+          return;
+        }
+        if (anyModalOpen) return;
+
+        switch (e.key) {
+          case 'ArrowUp': case 'w': case 'W': e.preventDefault(); tryMove(0, -1); break;
+          case 'ArrowDown': case 's': case 'S': e.preventDefault(); tryMove(0, 1); break;
+          case 'ArrowLeft': case 'a': case 'A': e.preventDefault(); tryMove(-1, 0); break;
+          case 'ArrowRight': case 'd': case 'D': e.preventDefault(); tryMove(1, 0); break;
+          case ' ': case 'Enter': {
+            const curTile = state.maps[state.floor - 1][state.py][state.px];
+            if (curTile === T.UP && state.floor < 25) {
+              e.preventDefault();
+              pushUndo();
+              state.floor++;
+              if (state.floor > state.maxFloor) state.maxFloor = state.floor;
+              const sp = findTile(state.floor - 1, T.DOWN);
+              state.px = sp.x; state.py = sp.y; state.turns++;
+              SFX.stairs();
+              addLog(`▲ 登上 ${state.floor}F · ${getBiome(state.floor).name}。`, 'text-cyan-300');
+              saveToStorage(); renderUI();
+            } else if (curTile === T.DOWN && state.floor > 1) {
+              e.preventDefault();
+              pushUndo();
+              state.floor--;
+              const sp = findTile(state.floor - 1, T.UP);
+              state.px = sp.x; state.py = sp.y; state.turns++;
+              SFX.stairs();
+              addLog(`▼ 返回 ${state.floor}F · ${getBiome(state.floor).name}。`, 'text-slate-300');
+              saveToStorage(); renderUI();
+            }
+            break;
+          }
+          case 'm': case 'M': openBookModal(); break;
+          case 'j': case 'J': openJumpModal(); break;
+          case 'z': case 'Z':
+            if (undoStack.length > 0) {
+              state = undoStack.pop();
+              SFX.step();
+              saveToStorage();
+              renderUI();
+              showToast('↩️ 已回退上一步');
+            }
+            break;
+        }
+      });
+
+      canvas.addEventListener('click', e => {
+        const rect = canvas.getBoundingClientRect();
+        const gx = Math.floor((e.clientX - rect.left) / (rect.width / GRID_SIZE));
+        const gy = Math.floor((e.clientY - rect.top) / (rect.height / GRID_SIZE));
+        const dx = gx - state.px;
+        const dy = gy - state.py;
+        if (Math.abs(dx) + Math.abs(dy) === 1) {
+          tryMove(dx, dy);
+        } else if (Math.abs(dx) + Math.abs(dy) > 1) {
+          if (Math.abs(dx) >= Math.abs(dy)) tryMove(Math.sign(dx), 0);
+          else tryMove(0, Math.sign(dy));
+        }
+      });
+
+      document.querySelectorAll('.dpad-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.dir;
+          if (d === 'up') tryMove(0, -1);
+          if (d === 'down') tryMove(0, 1);
+          if (d === 'left') tryMove(-1, 0);
+          if (d === 'right') tryMove(1, 0);
+        });
+      });
+
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(bd => {
+        bd.addEventListener('click', e => {
+          if (e.target === bd) bd.classList.remove('open');
+        });
+      });
+
+      document.getElementById('btnBook').addEventListener('click', openBookModal);
+      document.getElementById('btnJump').addEventListener('click', openJumpModal);
+      document.getElementById('btnShopShortcut').addEventListener('click', openShopModal);
+      document.getElementById('btnHelp').addEventListener('click', () => openModal('modalHelp'));
+      document.getElementById('btnUndo').addEventListener('click', () => {
+        if (undoStack.length > 0) {
+          state = undoStack.pop();
+          SFX.step();
+          saveToStorage();
+          renderUI();
+          showToast('↩️ 已回退上一步');
+        }
+      });
+      document.getElementById('btnAudio').addEventListener('click', () => {
+        audioEnabled = !audioEnabled;
+        document.getElementById('btnAudio').textContent = audioEnabled ? '🔊 音效开' : '🔇 静音';
+        if (audioEnabled) SFX.item();
+      });
+
+      function restartGame() {
+        undoStack = [];
+        state = createInitialState();
+        saveToStorage();
+        closeModal('modalWin');
+        renderUI();
+        showToast('🚀 新的时间循环已开启！');
+      }
+      document.getElementById('btnRestart').addEventListener('click', restartGame);
+      document.getElementById('btnWinRestart').addEventListener('click', restartGame);
+
+      window.addEventListener('resize', resizeBoard);
+
+      window.onload = () => {
+        state = loadFromStorage() || createInitialState();
+        initStarfield();
+        resizeBoard();
+        renderUI();
+        requestAnimationFrame(renderLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
